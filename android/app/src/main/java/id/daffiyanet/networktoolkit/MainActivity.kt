@@ -7,7 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,7 +41,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -49,6 +65,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val BgTop = Color(0xFF0B1220)
+private val BgBottom = Color(0xFF101A2E)
+private val CardBg = Color(0xFF16213A)
+private val CardBorder = Color(0xFF24365E)
+private val Accent = Color(0xFF3B82F6)
+private val AccentSoft = Color(0xFF1D3A6E)
+private val TextMain = Color(0xFFE8EEF7)
+private val TextMuted = Color(0xFF9FB3CE)
+private val OutputBg = Color(0xFF0A0F1C)
+
 private val menus = listOf(
     "Dashboard", "IP Scanner", "Port Tester", "Ping", "DNS", "Interface",
     "TCP Terminal", "XML", "GZIP Analyzer", "Backup", "Bandingkan", "Log", "Tentang"
@@ -57,10 +83,48 @@ private val menus = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Catat crash terakhir agar penyebabnya bisa ditampilkan, bukan hilang.
+        val prefs = getSharedPreferences("crash", MODE_PRIVATE)
+        val previousCrash = prefs.getString("last_crash", null)
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching {
+                prefs.edit().putString(
+                    "last_crash",
+                    error.javaClass.name + ": " + (error.message ?: "") + "\n" +
+                        error.stackTraceToString().take(3000)
+                ).apply()
+            }
+            defaultHandler?.uncaughtException(thread, error)
+        }
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF12161D)) {
-                    ToolkitApp()
+            MaterialTheme(
+                colorScheme = darkColorScheme(
+                    primary = Accent,
+                    onPrimary = Color.White,
+                    background = BgTop,
+                    surface = CardBg,
+                    onSurface = TextMain,
+                    onBackground = TextMain
+                )
+            ) {
+                Surface(modifier = Modifier.fillMaxSize(), color = BgTop) {
+                    if (previousCrash != null) {
+                        Column(modifier = Modifier.fillMaxSize().padding(20.dp)
+                            .verticalScroll(rememberScrollState())) {
+                            Text("Aplikasi sebelumnya tertutup karena error:",
+                                fontWeight = FontWeight.Bold, color = TextMain)
+                            Spacer(Modifier.height(10.dp))
+                            OutputText(previousCrash)
+                            Spacer(Modifier.height(14.dp))
+                            Button(onClick = {
+                                prefs.edit().remove("last_crash").apply()
+                                recreate()
+                            }) { Text("Hapus catatan & buka aplikasi") }
+                        }
+                    } else {
+                        ToolkitApp()
+                    }
                 }
             }
         }
@@ -75,18 +139,51 @@ private fun ToolkitApp() {
         val stamp = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
         logs.add("[$stamp] $message")
     }
-    Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Text("Network Device Toolkit", fontSize = 22.sp)
-        Text("v0.1.0 - gunakan hanya pada jaringan yang Anda kelola/berwenang uji.", fontSize = 12.sp)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            menus.forEach { item ->
-                Button(onClick = { menu = item }) { Text(item, fontSize = 12.sp) }
+    Box(
+        modifier = Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
+    ) {
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            LogoMark()
+            Column(modifier = Modifier.padding(start = 14.dp)) {
+                Text("Network Device Toolkit", fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold, color = TextMain)
+                Text("Diagnostik jaringan teknisi", fontSize = 13.sp, color = TextMuted)
             }
         }
-        Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Spacer(Modifier.height(6.dp))
+        Text("v0.1.2 \u00b7 gunakan hanya pada jaringan yang Anda kelola/berwenang uji.",
+            fontSize = 12.sp, color = TextMuted)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .padding(vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            menus.forEach { item ->
+                val selected = item == menu
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (selected) Accent else AccentSoft)
+                        .border(1.dp, if (selected) Accent else CardBorder, RoundedCornerShape(50))
+                        .clickable { menu = item }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                ) {
+                    Text(item, fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) Color.White else TextMuted)
+                }
+            }
+        }
+        Column(
+            modifier = Modifier.weight(1f)
+                .clip(RoundedCornerShape(20.dp))
+                .background(CardBg)
+                .border(1.dp, CardBorder, RoundedCornerShape(20.dp))
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             when (menu) {
                 "Dashboard" -> DashboardScreen(::log)
                 "IP Scanner" -> ScannerScreen(::log)
@@ -101,29 +198,73 @@ private fun ToolkitApp() {
                 "Bandingkan" -> CompareScreen()
                 "Log" -> OutputText(if (logs.isEmpty()) "Belum ada aktivitas." else logs.joinToString("\n"))
                 else -> OutputText(
-                    "Network Device Toolkit v0.1.0\n\nPerangkat bantu teknisi jaringan " +
+                    "Network Device Toolkit v0.1.2\n\nPerangkat bantu teknisi jaringan " +
                         "untuk Windows dan Android.\nLisensi MIT."
                 )
             }
+        }
+    }
+    }
+}
+
+@Composable
+private fun LogoMark() {
+    Canvas(
+        modifier = Modifier.size(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF0D1626))
+            .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+            .padding(8.dp)
+    ) {
+        val center = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension * 0.38f
+        val nodes = (0 until 6).map { i ->
+            val angle = Math.toRadians(-90.0 + i * 60)
+            Offset(center.x + radius * kotlin.math.cos(angle).toFloat(),
+                center.y + radius * kotlin.math.sin(angle).toFloat())
+        }
+        nodes.forEachIndexed { i, node ->
+            drawLine(Accent, node, nodes[(i + 1) % 6], strokeWidth = 5f, cap = StrokeCap.Round)
+            drawLine(Color(0xFF2563EB), center, node, strokeWidth = 4f, cap = StrokeCap.Round)
+        }
+        drawCircle(Accent, radius = size.minDimension * 0.17f, center = center)
+        drawCircle(Color.White, radius = size.minDimension * 0.17f, center = center,
+            style = Stroke(width = 3f))
+        drawCircle(Color.White, radius = size.minDimension * 0.06f, center = center)
+        nodes.forEach { node ->
+            drawCircle(Color(0xFF0D1626), radius = size.minDimension * 0.11f, center = node)
+            drawCircle(Color(0xFF58C4FF), radius = size.minDimension * 0.11f, center = node,
+                style = Stroke(width = 4f))
+            drawCircle(Color(0xFF58C4FF), radius = size.minDimension * 0.04f, center = node)
         }
     }
 }
 
 @Composable
 private fun OutputText(text: String) {
-    Text(
-        text = text,
-        fontFamily = FontFamily.Monospace,
-        fontSize = 13.sp,
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF0D1117)).padding(10.dp)
-    )
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(OutputBg)
+            .border(1.dp, CardBorder, RoundedCornerShape(14.dp))
+            .padding(14.dp)
+    ) {
+        Text(
+            text = if (text.isBlank()) "Hasil akan tampil di sini." else text,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp,
+            lineHeight = 19.sp,
+            color = if (text.isBlank()) TextMuted else TextMain
+        )
+    }
 }
 
 @Composable
 private fun Field(label: String, value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(label) },
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), singleLine = true
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), singleLine = true,
+        shape = RoundedCornerShape(14.dp)
     )
 }
 
@@ -331,7 +472,7 @@ private fun XmlScreen(log: (String) -> Unit) {
     }
     OutlinedTextField(
         value = text, onValueChange = { text = it }, label = { Text("Isi XML") },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 160.dp)
+        modifier = Modifier.fillMaxWidth().height(180.dp)
     )
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Buka File") }
@@ -435,9 +576,9 @@ private fun CompareScreen() {
     var right by remember { mutableStateOf("a=1\nb=3") }
     var output by remember { mutableStateOf("") }
     OutlinedTextField(value = left, onValueChange = { left = it }, label = { Text("Konfigurasi kiri") },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp))
+        modifier = Modifier.fillMaxWidth().height(120.dp))
     OutlinedTextField(value = right, onValueChange = { right = it }, label = { Text("Konfigurasi kanan") },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 100.dp))
+        modifier = Modifier.fillMaxWidth().height(120.dp))
     Button(onClick = { output = NetworkCore.compareTexts(left, right) }) { Text("Bandingkan") }
     OutputText(output)
 }

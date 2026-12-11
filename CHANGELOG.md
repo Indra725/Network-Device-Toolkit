@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 - 2026-12-12
+
+### Ditambahkan
+- Logo aplikasi Network Device Toolkit di Windows (ikon jendela + file
+  `windows/assets/icon.ico`/`icon.png`) dan Android (launcher icon semua
+  kepadatan layar).
+
 ## 0.1.1 - 2026-12-12
 
 ### Diperbaiki
