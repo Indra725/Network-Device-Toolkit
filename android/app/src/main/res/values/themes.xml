@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NetworkToolkit" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#12161D</item>
+        <item name="android:statusBarColor">#0D1117</item>
+    </style>
+</resources>
