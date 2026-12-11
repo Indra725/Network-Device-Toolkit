@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 - 2026-12-12
+
+### Diperbaiki
+- GUI Windows diganti dari PySide6/Qt6 ke Tkinter bawaan Python karena
+  EXE gagal dibuka di Winlator (DLL load failed while importing QtCore).
+  Semua fitur dipertahankan, dependensi eksternal Windows dihapus.
+
 ## 0.1.0 - 2026-12-12
 
 Rilis awal Network Device Toolkit.

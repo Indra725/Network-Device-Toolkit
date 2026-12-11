@@ -20,7 +20,7 @@ diagnostik jaringan lokal dan pengelolaan file konfigurasi secara lokal.
 
 ## Teknologi
 
-- Windows: Python 3.11+ dan PySide6, build EXE dengan PyInstaller.
+- Windows: Python 3.11+ dan Tkinter (bawaan Python), build EXE dengan PyInstaller.
 - Android: Kotlin dan Jetpack Compose, build APK dengan Gradle.
 - Modul inti Windows hanya memakai standard library Python.
 

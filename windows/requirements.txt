@@ -1,1 +1,2 @@
-PySide6>=6.6
+# GUI memakai Tkinter bawaan Python (tanpa dependensi eksternal).
+# PyInstaller hanya dipasang saat build di CI.
